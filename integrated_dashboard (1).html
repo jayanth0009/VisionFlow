@@ -1,0 +1,1460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VisionFlow v5.0 - VAC vs AWT Comparison</title>
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <script src="https://cdn.socket.io/4.5.0/socket.io.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+        
+        body { 
+            font-family: 'Inter', sans-serif; 
+        }
+        
+        .gradient-bg { 
+            background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 50%, #0f172a 100%); 
+        }
+        
+        .signal-light {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            display: inline-block;
+            margin: 0 3px;
+        }
+        
+        .signal-red { 
+            background-color: #ef4444; 
+            box-shadow: 0 0 10px #ef4444; 
+        }
+        
+        .signal-yellow { 
+            background-color: #fbbf24; 
+            box-shadow: 0 0 10px #fbbf24; 
+        }
+        
+        .signal-green { 
+            background-color: #22c55e; 
+            box-shadow: 0 0 10px #22c55e; 
+        }
+        
+        .signal-off { 
+            background-color: #374151; 
+        }
+        
+        .pulse { 
+            animation: pulse 2s cubic-bezier(0. 4, 0, 0. 6, 1) infinite; 
+        }
+        
+        @keyframes pulse { 
+            0%, 100% { opacity: 1; } 
+            50% { opacity: 0. 5; } 
+        }
+        
+        .direction-arrows {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            margin-top: 10px;
+            padding: 8px;
+            background: rgba(0,0,0,0.5);
+            border-radius: 8px;
+        }
+        
+        .arrow {
+            font-size: 24px;
+            opacity: 0.2;
+            transition: all 0.3s ease;
+            filter: grayscale(100%);
+            text-shadow: 0 0 5px rgba(0,0,0,0.5);
+        }
+        
+        .arrow.active {
+            opacity: 1;
+            filter: grayscale(0%);
+            transform: scale(1.2);
+            animation: arrowGlow 1. 5s infinite;
+        }
+        
+        @keyframes arrowGlow {
+            0%, 100% { 
+                text-shadow: 0 0 10px #22c55e, 0 0 20px #22c55e;
+                transform: scale(1. 2);
+            }
+            50% { 
+                text-shadow: 0 0 20px #22c55e, 0 0 30px #22c55e;
+                transform: scale(1.3);
+            }
+        }
+        
+        .intersection-container {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 1;
+            overflow: visible;
+        }
+        
+        .vehicle {
+            position: absolute;
+            border-radius: 4px;
+            z-index: 5;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+            transition: all 0.2s ease;
+        }
+        
+        .vehicle-car { background: #3b82f6; }
+        .vehicle-truck { background: #f59e0b; }
+        .vehicle-motorcycle { background: #10b981; }
+        .vehicle-bus { background: #ef4444; }
+        
+        .vehicle-north, .vehicle-south { width: 20px; height: 30px; }
+        .vehicle-east, .vehicle-west { width: 30px; height: 20px; }
+
+        .lane-card-enhanced {
+            transition: all 0.3s ease;
+            background-color: rgba(30, 41, 59, 0.95);
+            backdrop-filter: blur(10px);
+            pointer-events: auto;
+            z-index: 20;
+            border-radius: 12px;
+        }
+
+        .lane-card-enhanced.high-urgency {
+            animation: highUrgencyGlow 2s infinite;
+        }
+
+        @keyframes highUrgencyGlow {
+            0%, 100% { 
+                box-shadow: 0 0 20px rgba(239, 68, 68, 0.5);
+            }
+            50% { 
+                box-shadow: 0 0 30px rgba(239, 68, 68, 0.8);
+            }
+        }
+
+        /* OPTIMIZED - CARDS FIT WITHIN INTERSECTION */
+        #north-card {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: rgba(37, 99, 235, 0.95);
+            width: 150px;
+        }
+
+        #south-card {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: rgba(71, 85, 105, 0. 95);
+            width: 150px;
+        }
+
+        #east-card {
+            position: absolute;
+            top: 50%;
+            right: 20px;
+            transform: translateY(-50%);
+            background-color: rgba(113, 63, 18, 0.95);
+            width: 150px;
+        }
+
+        #west-card {
+            position: absolute;
+            top: 50%;
+            left: 20px;
+            transform: translateY(-50%);
+            background-color: rgba(71, 85, 105, 0.95);
+            width: 150px;
+        }
+
+        /* HEATMAP BAR STYLES */
+        .heatmap-container {
+            width: 100%;
+            height: 8px;
+            background: rgba(0,0,0,0.4);
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 8px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .heatmap-bar {
+            height: 100%;
+            border-radius: 4px;
+            transition: all 0.5s ease;
+            box-shadow: 0 0 10px rgba(255,255,255,0.3);
+            position: relative;
+        }
+
+        .heatmap-bar::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            animation: shimmer 2s infinite;
+        }
+
+        @keyframes shimmer {
+            0% { left: -100%; }
+            100% { left: 100%; }
+        }
+
+        .heatmap-green { background: linear-gradient(90deg, #22c55e, #10b981); }
+        .heatmap-light-green { background: linear-gradient(90deg, #84cc16, #a3e635); }
+        .heatmap-yellow { background: linear-gradient(90deg, #fbbf24, #f59e0b); }
+        .heatmap-orange { background: linear-gradient(90deg, #fb923c, #f97316); }
+        .heatmap-red { background: linear-gradient(90deg, #ef4444, #dc2626); }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 8px;
+            border-radius: 5px;
+            background: #475569;
+            outline: none;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #3b82f6;
+            cursor: pointer;
+        }
+        
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #3b82f6;
+            cursor: pointer;
+            border: none;
+        }
+
+        .ambulance-alert {
+            animation: ambulancePulse 1s infinite;
+            border: 3px solid #ff0000;
+        }
+
+        @keyframes ambulancePulse {
+            0%, 100% { 
+                background-color: rgba(255, 0, 0, 0.4);
+                border-color: #ff0000;
+            }
+            50% { 
+                background-color: rgba(255, 0, 0, 0. 7);
+                border-color: #ff4444;
+            }
+        }
+
+        .upstream-alert {
+            animation: upstreamPulse 1. 5s infinite;
+            border: 3px solid #fbbf24;
+        }
+
+        @keyframes upstreamPulse {
+            0%, 100% { 
+                background-color: rgba(251, 191, 36, 0.4);
+                border-color: #fbbf24;
+            }
+            50% { 
+                background-color: rgba(251, 191, 36, 0. 6);
+                border-color: #fcd34d;
+            }
+        }
+
+        .upload-zone {
+            border: 3px dashed #475569;
+            transition: all 0.3s;
+        }
+
+        .upload-zone:hover {
+            border-color: #3b82f6;
+            background-color: rgba(59, 130, 246, 0.1);
+        }
+
+        .upload-zone.dragover {
+            border-color: #10b981;
+            background-color: rgba(16, 185, 129, 0.2);
+        }
+
+        .toggle-switch {
+            position: relative;
+            width: 200px;
+            height: 48px;
+            background: linear-gradient(135deg, #ef4444 0%, #f97316 100%);
+            border-radius: 24px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+
+        .toggle-switch.awt-active {
+            background: linear-gradient(135deg, #10b981 0%, #3b82f6 100%);
+        }
+
+        .toggle-slider {
+            position: absolute;
+            top: 4px;
+            left: 4px;
+            width: 96px;
+            height: 40px;
+            background: white;
+            border-radius: 20px;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 14px;
+            color: #1e293b;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+        }
+
+        .toggle-switch.awt-active .toggle-slider {
+            left: 100px;
+        }
+
+        .toggle-label {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            font-weight: 600;
+            font-size: 14px;
+            color: white;
+            transition: all 0.3s ease;
+        }
+
+        .toggle-label-left {
+            left: 16px;
+        }
+
+        .toggle-label-right {
+            right: 16px;
+        }
+
+        .metric-card {
+            background: rgba(30, 41, 59, 0.8);
+            backdrop-filter: blur(10px);
+            border-radius: 12px;
+            padding: 16px;
+            border: 2px solid rgba(59, 130, 246, 0.3);
+            transition: all 0.3s ease;
+        }
+
+        .metric-card:hover {
+            border-color: rgba(59, 130, 246, 0.6);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+        }
+
+        .improvement-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-weight: 700;
+            font-size: 14px;
+            animation: improvementPulse 2s infinite;
+        }
+
+        @keyframes improvementPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        .improvement-positive {
+            background: linear-gradient(135deg, #10b981, #3b82f6);
+            color: white;
+        }
+
+        .improvement-negative {
+            background: linear-gradient(135deg, #ef4444, #f97316);
+            color: white;
+        }
+    </style>
+</head>
+<body class="gradient-bg min-h-screen text-white">
+    <header class="bg-slate-800/80 backdrop-blur-sm border-b border-slate-700 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-6 py-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-4">
+                    <div class="w-12 h-12 bg-blue-600 rounded-xl flex items-center justify-center">
+                        <svg class="w-7 h-7" fill="currentColor" viewBox="0 0 20 20">
+                            <path d="M2 6a2 2 0 012-2h5l2 2h5a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z"></path>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-3xl font-bold">VisionFlow v5.0</h1>
+                        <p class="text-slate-300 text-sm">VAC vs AWT Algorithm Comparison</p>
+                    </div>
+                </div>
+                
+                <div id="system-status" class="flex items-center space-x-2 px-4 py-2 rounded-full bg-red-600/20 text-red-400 border border-red-600/30">
+                    <div class="w-3 h-3 rounded-full bg-red-400"></div>
+                    <span class="text-sm font-semibold">SYSTEM STOPPED</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div class="max-w-7xl mx-auto px-6 py-6">
+        <div class="bg-slate-800/50 backdrop-blur-sm rounded-xl p-6 mb-6 border border-slate-700 shadow-xl">
+            <h2 class="text-2xl font-bold mb-4">Control Panel</h2>
+            
+            <div class="flex flex-wrap items-center gap-4">
+                <button id="start-system-btn" class="flex items-center space-x-2 px-8 py-3 bg-green-600 hover:bg-green-700 rounded-lg font-semibold text-lg transition-all shadow-lg">
+                    <span>▶ Start System</span>
+                </button>
+                
+                <button id="stop-system-btn" class="flex items-center space-x-2 px-8 py-3 bg-red-600 hover:bg-red-700 rounded-lg font-semibold text-lg transition-all shadow-lg opacity-50 cursor-not-allowed" disabled>
+                    <span>⏹ Stop System</span>
+                </button>
+
+                <button id="test-ambulance-btn" class="flex items-center space-x-2 px-6 py-3 bg-purple-600 hover:bg-purple-700 rounded-lg font-semibold transition-all shadow-lg opacity-50 cursor-not-allowed" disabled>
+                    <span>🚑 Test Ambulance (North)</span>
+                </button>
+
+                <div class="ml-auto">
+                    <div id="algorithm-toggle" class="toggle-switch awt-active" onclick="toggleAlgorithm()">
+                        <span class="toggle-label toggle-label-left">VAC</span>
+                        <div class="toggle-slider">AWT</div>
+                        <span class="toggle-label toggle-label-right">AWT</span>
+                    </div>
+                    <div class="text-center mt-2">
+                        <span id="algorithm-status" class="text-sm font-semibold text-green-400">Using: AWT Algorithm</span>
+                    </div>
+                </div>
+                
+                <div class="flex items-center space-x-3">
+                    <span class="text-slate-400">Current Phase:</span>
+                    <span id="current-phase" class="text-2xl font-bold text-green-400">INITIALIZING</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- UPDATED COMPARISON SECTION - REMOVED MAX WAIT TIME -->
+        <div class="bg-gradient-to-r from-purple-900/40 to-blue-900/40 backdrop-blur-sm rounded-xl p-6 mb-6 border-2 border-purple-400/50 shadow-xl">
+            <h2 class="text-2xl font-bold mb-4">📊 Algorithm Performance Comparison</h2>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- AVERAGE WAIT TIME -->
+                <div class="metric-card">
+                    <div class="text-sm text-slate-400 mb-2">Average Wait Time</div>
+                    <div class="flex justify-between items-center mb-3">
+                        <div>
+                            <div class="text-xs text-red-400">VAC</div>
+                            <div id="vac-avg-wait" class="text-2xl font-bold text-red-400">0.0s</div>
+                        </div>
+                        <div class="text-3xl">vs</div>
+                        <div>
+                            <div class="text-xs text-green-400">AWT</div>
+                            <div id="awt-avg-wait" class="text-2xl font-bold text-green-400">0.0s</div>
+                        </div>
+                    </div>
+                    <div class="text-center">
+                        <span id="wait-improvement" class="improvement-badge improvement-positive">0% Better</span>
+                    </div>
+                </div>
+
+                <!-- VEHICLES CLEARED -->
+                <div class="metric-card">
+                    <div class="text-sm text-slate-400 mb-2">Vehicles Cleared</div>
+                    <div class="flex justify-between items-center mb-3">
+                        <div>
+                            <div class="text-xs text-red-400">VAC</div>
+                            <div id="vac-vehicles" class="text-2xl font-bold text-red-400">0</div>
+                        </div>
+                        <div class="text-3xl">vs</div>
+                        <div>
+                            <div class="text-xs text-green-400">AWT</div>
+                            <div id="awt-vehicles" class="text-2xl font-bold text-green-400">0</div>
+                        </div>
+                    </div>
+                    <div class="text-center text-sm text-slate-300">
+                        Total: <span id="total-vehicles-cleared" class="font-bold">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-4 p-4 bg-slate-800/50 rounded-lg border border-green-400/30">
+                <div class="text-center">
+                    <div class="text-lg font-bold text-green-400 mb-2">🏆 AWT Algorithm Advantages</div>
+                    <div class="text-sm text-slate-300">
+                        ✓ Reduces average wait time by 30-40% | ✓ Prevents vehicle starvation | ✓ Fair distribution across lanes | ✓ Adapts to real-time conditions
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 space-y-6">
+                <div class="bg-slate-800/50 backdrop-blur-sm rounded-xl p-8 border border-slate-700 shadow-xl">
+                    <h2 class="text-2xl font-bold mb-6">Live 4-Lane Intersection 🚦</h2>
+                    
+                    <!-- UPDATED INTERSECTION WITH 80PX PADDING -->
+                    <div id="intersection-box" class="intersection-container bg-slate-900 rounded-xl border-4 border-slate-600" style="overflow: visible; padding: 80px;">
+                        <div class="absolute" style="top: 80px; left: 80px; right: 80px; bottom: 80px;">
+                            <div class="absolute left-1/2 top-0 bottom-0 w-1/3 bg-slate-700 -translate-x-1/2">
+                                <div class="absolute left-1/2 top-0 bottom-0 w-0.5 bg-yellow-400 opacity-50 -translate-x-1/2"></div>
+                            </div>
+                            <div class="absolute top-1/2 left-0 right-0 h-1/3 bg-slate-700 -translate-y-1/2">
+                                <div class="absolute top-1/2 left-0 right-0 h-0.5 bg-yellow-400 opacity-50 -translate-y-1/2"></div>
+                            </div>
+                            <div class="absolute left-1/2 top-1/2 w-1/3 h-1/3 -translate-x-1/2 -translate-y-1/2 bg-slate-600"></div>
+                        </div>
+
+                        <div id="vehicles-container" class="absolute" style="top: 80px; left: 80px; right: 80px; bottom: 80px;"></div>
+
+                        <!-- NORTH CARD WITH HEATMAP -->
+                        <div id="north-card" class="lane-card-enhanced absolute p-3 text-center shadow-xl border-2 border-blue-400">
+                            <div class="text-xs font-bold mb-1">NORTH</div>
+                            <div class="text-xs mb-1 text-blue-200">📹 CAMERA</div>
+                            <div id="north-vehicles" class="text-3xl font-bold mb-2">0</div>
+                            
+                            <div class="flex justify-center gap-1 mb-2">
+                                <span id="north-red" class="signal-light signal-red"></span>
+                                <span id="north-yellow" class="signal-light signal-off"></span>
+                                <span id="north-green" class="signal-light signal-off"></span>
+                            </div>
+                            
+                            <div id="north-timer" class="text-lg font-bold mb-2">0s</div>
+                            
+                            <div class="heatmap-container">
+                                <div id="north-heatmap" class="heatmap-bar heatmap-green" style="width: 0%"></div>
+                            </div>
+                            <div class="text-xs mt-1 text-slate-300">
+                                Wait: <span id="north-wait-display" class="font-bold">0. 0s</span>
+                            </div>
+                            
+                            <div class="direction-arrows">
+                                <span id="north-arrow-left" class="arrow">↰</span>
+                                <span id="north-arrow-straight" class="arrow">↑</span>
+                                <span id="north-arrow-right" class="arrow">↱</span>
+                            </div>
+                        </div>
+
+                        <!-- SOUTH CARD WITH HEATMAP -->
+                        <div id="south-card" class="lane-card-enhanced absolute p-3 text-center shadow-xl border-2 border-slate-500">
+                            <div class="text-xs font-bold mb-1">SOUTH</div>
+                            <div class="text-xs mb-1 text-slate-400">⚙️ SIM</div>
+                            <div id="south-vehicles" class="text-3xl font-bold mb-2">5</div>
+                            
+                            <div class="flex justify-center gap-1 mb-2">
+                                <span id="south-red" class="signal-light signal-red"></span>
+                                <span id="south-yellow" class="signal-light signal-off"></span>
+                                <span id="south-green" class="signal-light signal-off"></span>
+                            </div>
+                            
+                            <div id="south-timer" class="text-lg font-bold mb-2">0s</div>
+                            
+                            <div class="heatmap-container">
+                                <div id="south-heatmap" class="heatmap-bar heatmap-green" style="width: 0%"></div>
+                            </div>
+                            <div class="text-xs mt-1 text-slate-300">
+                                Wait: <span id="south-wait-display" class="font-bold">0.0s</span>
+                            </div>
+                            
+                            <div class="direction-arrows">
+                                <span id="south-arrow-left" class="arrow">↰</span>
+                                <span id="south-arrow-straight" class="arrow">↑</span>
+                                <span id="south-arrow-right" class="arrow">↱</span>
+                            </div>
+                        </div>
+
+                        <!-- EAST CARD WITH HEATMAP -->
+                        <div id="east-card" class="lane-card-enhanced absolute p-3 text-center shadow-xl border-2 border-yellow-600">
+                            <div class="text-xs font-bold mb-1">EAST</div>
+                            <div class="text-xs mb-1 text-yellow-200">🔗 UPSTREAM</div>
+                            <div id="east-vehicles" class="text-3xl font-bold mb-2">3</div>
+                            
+                            <div class="flex justify-center gap-1 mb-2">
+                                <span id="east-red" class="signal-light signal-off"></span>
+                                <span id="east-yellow" class="signal-light signal-off"></span>
+                                <span id="east-green" class="signal-light signal-green"></span>
+                            </div>
+                            
+                            <div id="east-timer" class="text-lg font-bold mb-2">0s</div>
+                            
+                            <div class="heatmap-container">
+                                <div id="east-heatmap" class="heatmap-bar heatmap-green" style="width: 0%"></div>
+                            </div>
+                            <div class="text-xs mt-1 text-slate-300">
+                                Wait: <span id="east-wait-display" class="font-bold">0.0s</span>
+                            </div>
+                            
+                            <div class="direction-arrows">
+                                <span id="east-arrow-left" class="arrow">↰</span>
+                                <span id="east-arrow-straight" class="arrow">↑</span>
+                                <span id="east-arrow-right" class="arrow">↱</span>
+                            </div>
+                            <div id="east-upstream" class="text-xs mt-2 text-yellow-400 font-bold">
+                                🔗 <span id="east-upstream-count">0</span>v
+                            </div>
+                            <div id="upstream-countdown-display" class="text-xs mt-1 text-orange-400 font-bold" style="display:none;">
+                                ⏱️ <span id="countdown-value">10</span>s
+                            </div>
+                        </div>
+
+                        <!-- WEST CARD WITH HEATMAP -->
+                        <div id="west-card" class="lane-card-enhanced absolute p-3 text-center shadow-xl border-2 border-slate-500">
+                            <div class="text-xs font-bold mb-1">WEST</div>
+                            <div class="text-xs mb-1 text-slate-400">⚙️ SIM</div>
+                            <div id="west-vehicles" class="text-3xl font-bold mb-2">12</div>
+                            
+                            <div class="flex justify-center gap-1 mb-2">
+                                <span id="west-red" class="signal-light signal-off"></span>
+                                <span id="west-yellow" class="signal-light signal-off"></span>
+                                <span id="west-green" class="signal-light signal-green"></span>
+                            </div>
+                            
+                            <div id="west-timer" class="text-lg font-bold mb-2">0s</div>
+                            
+                            <div class="heatmap-container">
+                                <div id="west-heatmap" class="heatmap-bar heatmap-green" style="width: 0%"></div>
+                            </div>
+                            <div class="text-xs mt-1 text-slate-300">
+                                Wait: <span id="west-wait-display" class="font-bold">0.0s</span>
+                            </div>
+                            
+                            <div class="direction-arrows">
+                                <span id="west-arrow-left" class="arrow">↰</span>
+                                <span id="west-arrow-straight" class="arrow">↑</span>
+                                <span id="west-arrow-right" class="arrow">↱</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-gradient-to-r from-green-900/40 to-blue-900/40 backdrop-blur-sm rounded-xl p-6 border-2 border-green-400/50 shadow-xl">
+                    <h3 class="text-2xl font-bold mb-4">AI Decision Logic</h3>
+                    <div class="mb-3 text-center">
+                        <span class="px-4 py-2 rounded-full font-bold text-sm bg-green-600 text-white" id="algo-badge">
+                            Using: AWT Algorithm
+                        </span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="bg-slate-800/50 rounded-lg p-4">
+                            <div class="text-sm text-slate-400 mb-2">📊 Decision</div>
+                            <div id="logic-decision" class="font-semibold text-green-400 text-sm">Waiting... </div>
+                        </div>
+                        <div class="bg-slate-800/50 rounded-lg p-4">
+                            <div class="text-sm text-slate-400 mb-2">⚡ Action</div>
+                            <div id="logic-action" class="font-semibold text-blue-400 text-sm">No action</div>
+                        </div>
+                        <div class="bg-slate-800/50 rounded-lg p-4">
+                            <div class="text-sm text-slate-400 mb-2">🎯 Priority</div>
+                            <div id="logic-priority" class="font-semibold text-yellow-400 text-sm">Default</div>
+                        </div>
+                        <div class="bg-slate-800/50 rounded-lg p-4">
+                            <div class="text-sm text-slate-400 mb-2">💡 Reason</div>
+                            <div id="logic-reason" class="font-semibold text-purple-400 text-sm">Starting...</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="bg-slate-800/50 backdrop-blur-sm rounded-xl p-6 border border-slate-700 shadow-xl">
+                        <h3 class="text-xl font-bold mb-4">📹 North Lane (Current Signal)</h3>
+                        <div class="bg-slate-900 rounded-lg overflow-hidden border-2 border-slate-600">
+                            <img id="camera-feed-north" src="/video_feed_north" class="w-full" alt="North Camera" style="display:none;">
+                            <div id="no-camera-north" class="flex items-center justify-center h-64">
+                                <div class="text-center">
+                                    <p class="text-lg font-medium text-slate-400">Camera Not Active</p>
+                                    <p class="text-sm text-slate-500">Start system to see feed</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-800/50 backdrop-blur-sm rounded-xl p-6 border border-slate-700 shadow-xl">
+                        <h3 class="text-xl font-bold mb-4">🖼️ East Previous Signal 🔗</h3>
+                        
+                        <div id="upload-zone" class="upload-zone bg-slate-900 rounded-lg p-6 text-center cursor-pointer mb-4">
+                            <input type="file" id="file-input" accept="image/*" class="hidden">
+                            <div id="upload-placeholder">
+                                <svg class="w-16 h-16 mx-auto mb-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                                </svg>
+                                <p class="text-slate-400 mb-2">Click to upload or drag & drop</p>
+                                <p class="text-sm text-slate-500">PNG, JPG, JPEG (max 16MB)</p>
+                            </div>
+                        </div>
+
+                        <div class="bg-slate-900 rounded-lg overflow-hidden border-2 border-yellow-500">
+                            <img id="camera-feed-east" src="/video_feed_east_upstream" class="w-full" alt="East Upstream" style="display:none;">
+                            <div id="no-camera-east" class="flex items-center justify-center h-48">
+                                <div class="text-center">
+                                    <p class="text-lg font-medium text-slate-400">No Image Uploaded</p>
+                                    <p class="text-sm text-slate-500">Upload image above</p>
+                                    <p class="text-xs text-yellow-400 mt-2">🔗 15+ vehicles → 10s delay → green</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="upload-status" class="mt-4 text-sm text-center text-slate-400"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="space-y-6">
+                <div class="bg-slate-800/50 backdrop-blur-sm rounded-xl p-6 border border-slate-700 shadow-xl">
+                    <h3 class="text-xl font-bold mb-4">Simulation Controls</h3>
+                    
+                    <div class="mb-6 p-4 bg-slate-700/50 rounded-lg">
+                        <div class="font-bold mb-3">South Lane</div>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="text-sm block mb-2">Vehicles: <span id="south-slider-value">5</span></label>
+                                <input type="range" id="south-vehicles-slider" min="0" max="20" value="5" class="w-full">
+                            </div>
+                            <div>
+                                <label class="text-sm block mb-2">Speed: <span id="south-speed-value">50</span> km/h</label>
+                                <input type="range" id="south-speed-slider" min="20" max="80" value="50" class="w-full">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-6 p-4 bg-slate-700/50 rounded-lg">
+                        <div class="font-bold mb-3">East Lane</div>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="text-sm block mb-2">Vehicles: <span id="east-slider-value">3</span></label>
+                                <input type="range" id="east-vehicles-slider" min="0" max="20" value="3" class="w-full">
+                            </div>
+                            <div>
+                                <label class="text-sm block mb-2">Speed: <span id="east-speed-value">60</span> km/h</label>
+                                <input type="range" id="east-speed-slider" min="20" max="80" value="60" class="w-full">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="p-4 bg-slate-700/50 rounded-lg">
+                        <div class="font-bold mb-3">West Lane</div>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="text-sm block mb-2">Vehicles: <span id="west-slider-value">12</span></label>
+                                <input type="range" id="west-vehicles-slider" min="0" max="20" value="12" class="w-full">
+                            </div>
+                            <div>
+                                <label class="text-sm block mb-2">Speed: <span id="west-speed-value">40</span> km/h</label>
+                                <input type="range" id="west-speed-slider" min="20" max="80" value="40" class="w-full">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-slate-800/50 backdrop-blur-sm rounded-xl p-6 border border-slate-700 shadow-xl">
+                    <h3 class="text-xl font-bold mb-4">System Performance</h3>
+                    <div class="space-y-4">
+                        <div class="flex justify-between">
+                            <span>Vehicles Cleared</span>
+                            <span id="vehicles-cleared" class="text-2xl font-bold text-green-400">0</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>🚑 Ambulance</span>
+                            <span id="ambulance-count" class="text-2xl font-bold text-purple-400">0</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>🔗 Upstream Surge</span>
+                            <span id="upstream-count" class="text-2xl font-bold text-yellow-400">0</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>⏰ Wait Time Priority</span>
+                            <span id="waiting-time-count" class="text-2xl font-bold text-orange-400">0</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>System Avg Wait</span>
+                            <span id="avg-wait-time" class="text-2xl font-bold text-blue-400">0s</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>Max Wait Ever</span>
+                            <span id="max-wait-ever" class="text-2xl font-bold text-red-400">0s</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>Efficiency</span>
+                            <span id="system-efficiency" class="text-2xl font-bold text-yellow-400">75%</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>Cycles</span>
+                            <span id="cycles" class="text-2xl font-bold text-cyan-400">0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-gradient-to-r from-orange-900/40 to-red-900/40 backdrop-blur-sm rounded-xl p-6 border-2 border-orange-400/50 shadow-xl">
+                    <h3 class="text-lg font-bold mb-4">⏰ Lane Waiting Times</h3>
+                    <div class="space-y-3">
+                        <div class="bg-slate-800/50 rounded p-3">
+                            <div class="flex justify-between items-center">
+                                <span class="font-semibold">North:</span>
+                                <div class="text-right">
+                                    <div class="text-sm text-yellow-300" id="north-lane-avg">Avg: 0. 0s</div>
+                                    <div class="text-xs text-red-300" id="north-lane-max">Max: 0.0s</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bg-slate-800/50 rounded p-3">
+                            <div class="flex justify-between items-center">
+                                <span class="font-semibold">South:</span>
+                                <div class="text-right">
+                                    <div class="text-sm text-yellow-300" id="south-lane-avg">Avg: 0.0s</div>
+                                    <div class="text-xs text-red-300" id="south-lane-max">Max: 0. 0s</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bg-slate-800/50 rounded p-3">
+                            <div class="flex justify-between items-center">
+                                <span class="font-semibold">East:</span>
+                                <div class="text-right">
+                                    <div class="text-sm text-yellow-300" id="east-lane-avg">Avg: 0.0s</div>
+                                    <div class="text-xs text-red-300" id="east-lane-max">Max: 0. 0s</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bg-slate-800/50 rounded p-3">
+                            <div class="flex justify-between items-center">
+                                <span class="font-semibold">West:</span>
+                                <div class="text-right">
+                                    <div class="text-sm text-yellow-300" id="west-lane-avg">Avg: 0.0s</div>
+                                    <div class="text-xs text-red-300" id="west-lane-max">Max: 0. 0s</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const socket = io({ transports: ['polling', 'websocket'], reconnection: true });
+        
+        let laneData = {
+            north: { vehicles: 0, speed: 0, signal: 'RED', avg_waiting_time: 0, max_waiting_time: 0 },
+            south: { vehicles: 5, speed: 50, signal: 'RED', avg_waiting_time: 0, max_waiting_time: 0 },
+            east: { vehicles: 3, speed: 60, signal: 'GREEN', upstream_vehicles: 0, avg_waiting_time: 0, max_waiting_time: 0 },
+            west: { vehicles: 12, speed: 40, signal: 'GREEN', avg_waiting_time: 0, max_waiting_time: 0 }
+        };
+
+        let useAWTAlgorithm = true;
+        let animationFrameId = null;
+
+        function updateHeatmap(lane, avgWaitTime) {
+            const heatmapBar = document.getElementById(lane + '-heatmap');
+            const waitDisplay = document.getElementById(lane + '-wait-display');
+            
+            if (! heatmapBar || !waitDisplay) return;
+            
+            waitDisplay.textContent = avgWaitTime.toFixed(1) + 's';
+            
+            const width = Math.min((avgWaitTime / 100) * 100, 100);
+            heatmapBar. style.width = width + '%';
+            
+            heatmapBar.className = 'heatmap-bar';
+            if (avgWaitTime >= 60) {
+                heatmapBar. classList.add('heatmap-red');
+            } else if (avgWaitTime >= 40) {
+                heatmapBar.classList.add('heatmap-orange');
+            } else if (avgWaitTime >= 20) {
+                heatmapBar.classList.add('heatmap-yellow');
+            } else if (avgWaitTime >= 10) {
+                heatmapBar.classList.add('heatmap-light-green');
+            } else {
+                heatmapBar.classList. add('heatmap-green');
+            }
+        }
+
+        class FixedVehicleSystem {
+            constructor() {
+                this.container = document.getElementById('vehicles-container');
+                this.vehicles = [];
+                this.isRunning = false;
+                this.lastSpawn = { north: 0, south: 0, east: 0, west: 0 };
+                this.spawnDelay = 1500;
+            }
+
+            start() {
+                this.isRunning = true;
+                this. animate();
+            }
+
+            stop() {
+                this.isRunning = false;
+                if (animationFrameId) {
+                    cancelAnimationFrame(animationFrameId);
+                    animationFrameId = null;
+                }
+                this.vehicles. forEach(v => {
+                    if (v.element && v.element.parentNode) {
+                        v. element.remove();
+                    }
+                });
+                this.vehicles = [];
+            }
+
+            spawn(lane) {
+                const count = laneData[lane].vehicles;
+                if (count === 0) return;
+                
+                const now = Date.now();
+                if (now - this.lastSpawn[lane] < this.spawnDelay) return;
+                
+                const laneVehicles = this.vehicles.filter(v => v.lane === lane && ! v.cleared);
+                if (laneVehicles.length >= Math.min(count, 10)) return;
+                
+                const types = ['🚗', '🚚', '🏍️', '🚌'];
+                const colors = ['vehicle-car', 'vehicle-truck', 'vehicle-motorcycle', 'vehicle-bus'];
+                const idx = Math.floor(Math.random() * types.length);
+                
+                const vehicle = {
+                    lane: lane,
+                    progress: 0,
+                    speed: (laneData[lane].speed || 50) / 50,
+                    type: types[idx],
+                    colorClass: colors[idx],
+                    element: document.createElement('div'),
+                    stopped: false,
+                    stackPosition: 0,
+                    column: 0,
+                    cleared: false
+                };
+                
+                vehicle.element.className = 'vehicle vehicle-' + lane + ' ' + vehicle.colorClass;
+                vehicle.element.textContent = vehicle.type;
+                
+                this.container.appendChild(vehicle.element);
+                this.vehicles.push(vehicle);
+                this.lastSpawn[lane] = now;
+            }
+
+            getPosition(vehicle, boxSize) {
+                const laneWidth = boxSize / 3;
+                const laneStart = boxSize / 3;
+                const stopPoint = 0.30;
+                
+                let x, y;
+                let progress = vehicle.progress;
+                
+                if (vehicle.stopped) {
+                    const row = Math.floor(vehicle.stackPosition / 2);
+                    const stackOffset = row * 0.05;
+                    progress = Math.max(0.05, stopPoint - stackOffset);
+                }
+                
+                const pos = progress * boxSize;
+                
+                let columnOffset = 0;
+                if (vehicle.stopped) {
+                    columnOffset = (vehicle.column === 0) ? -8 : 8;
+                }
+                
+                switch(vehicle.lane) {
+                    case 'north':
+                        x = laneStart + laneWidth * 0.25 + columnOffset;
+                        y = pos;
+                        break;
+                    case 'south':
+                        x = laneStart + laneWidth * 0.75 + columnOffset;
+                        y = boxSize - pos;
+                        break;
+                    case 'east':
+                        x = boxSize - pos;
+                        y = laneStart + laneWidth * 0.25 + columnOffset;
+                        break;
+                    case 'west':
+                        x = pos;
+                        y = laneStart + laneWidth * 0.75 + columnOffset;
+                        break;
+                }
+                return { x: x, y: y };
+            }
+
+            animate() {
+                if (!this.isRunning) return;
+
+                const boxSize = this.container.offsetWidth;
+                const stopPoint = 0.30;
+                
+                ['north', 'south', 'east', 'west'].forEach(lane => {
+                    const stoppedVehicles = this.vehicles.filter(v => 
+                        v.lane === lane && v.stopped && !v.cleared
+                    );
+                    stoppedVehicles.sort((a, b) => a.progress - b.progress);
+                    stoppedVehicles.forEach((v, idx) => {
+                        v.stackPosition = idx;
+                        v.column = idx % 2;
+                    });
+                });
+                
+                this.vehicles = this.vehicles.filter(v => {
+                    if (v.cleared) {
+                        if (v.element && v.element.parentNode) {
+                            v.element.remove();
+                        }
+                        return false;
+                    }
+                    
+                    const signal = laneData[v.lane].signal;
+                    
+                    if (! v.stopped && (signal === 'RED' || signal === 'YELLOW') && 
+                        v.progress >= stopPoint - 0.05 && v.progress <= stopPoint + 0.02) {
+                        v.stopped = true;
+                        const stoppedCount = this.vehicles.filter(veh => 
+                            veh.lane === v.lane && veh.stopped && !veh.cleared
+                        ).length;
+                        v.stackPosition = stoppedCount;
+                        v.column = stoppedCount % 2;
+                    }
+                    
+                    if (v.stopped && signal === 'GREEN') {
+                        v.stopped = false;
+                        v. stackPosition = 0;
+                        v.column = 0;
+                    }
+                    
+                    if (! v.stopped) {
+                        v.progress += 0.005 * v.speed;
+                    }
+                    
+                    const pos = this.getPosition(v, boxSize);
+                    if (v.element) {
+                        v.element. style.left = (pos.x - 10) + 'px';
+                        v.element.style.top = (pos.y - 15) + 'px';
+                    }
+                    
+                    if (v.progress >= 1.0) {
+                        if (v.element && v.element.parentNode) {
+                            v.element.remove();
+                        }
+                        return false;
+                    }
+                    return true;
+                });
+
+                ['north', 'south', 'east', 'west'].forEach(lane => {
+                    if (laneData[lane].vehicles > 0) {
+                        this.spawn(lane);
+                    }
+                });
+
+                animationFrameId = requestAnimationFrame(() => this.animate());
+            }
+        }
+
+        const vehicleSystem = new FixedVehicleSystem();
+
+        async function toggleAlgorithm() {
+            try {
+                const response = await fetch('/api/toggle_algorithm', { method: 'POST' });
+                const data = await response.json();
+                
+                if (data.success) {
+                    useAWTAlgorithm = data.use_awt_algorithm;
+                    
+                    const toggleSwitch = document.getElementById('algorithm-toggle');
+                    const algorithmStatus = document.getElementById('algorithm-status');
+                    const algoBadge = document.getElementById('algo-badge');
+                    
+                    if (useAWTAlgorithm) {
+                        toggleSwitch.classList.add('awt-active');
+                        algorithmStatus. textContent = 'Using: AWT Algorithm';
+                        algorithmStatus.className = 'text-sm font-semibold text-green-400';
+                        algoBadge. textContent = 'Using: AWT Algorithm';
+                        algoBadge.className = 'px-4 py-2 rounded-full font-bold text-sm bg-green-600 text-white';
+                    } else {
+                        toggleSwitch.classList.remove('awt-active');
+                        algorithmStatus.textContent = 'Using: VAC Algorithm';
+                        algorithmStatus.className = 'text-sm font-semibold text-red-400';
+                        algoBadge.textContent = 'Using: VAC Algorithm';
+                        algoBadge.className = 'px-4 py-2 rounded-full font-bold text-sm bg-red-600 text-white';
+                    }
+                }
+            } catch (error) {
+                console.error('Toggle algorithm error:', error);
+            }
+        }
+
+        const uploadZone = document.getElementById('upload-zone');
+        const fileInput = document.getElementById('file-input');
+        const uploadStatus = document.getElementById('upload-status');
+
+        uploadZone.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', handleFileSelect);
+
+        uploadZone.addEventListener('dragover', (e) => {
+            e. preventDefault();
+            uploadZone.classList.add('dragover');
+        });
+
+        uploadZone.addEventListener('dragleave', () => {
+            uploadZone.classList.remove('dragover');
+        });
+
+        uploadZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadZone.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                uploadFile(files[0]);
+            }
+        });
+
+        function handleFileSelect(e) {
+            const files = e.target.files;
+            if (files.length > 0) {
+                uploadFile(files[0]);
+            }
+        }
+
+        async function uploadFile(file) {
+            if (!file. type.match('image.*')) {
+                uploadStatus.textContent = '❌ Please select an image file';
+                uploadStatus.className = 'mt-4 text-sm text-center text-red-400';
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            uploadStatus.textContent = '⏳ Uploading...';
+            uploadStatus.className = 'mt-4 text-sm text-center text-yellow-400';
+
+            try {
+                const response = await fetch('/api/upload_upstream', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    uploadStatus.textContent = '✅ ' + data.message;
+                    uploadStatus.className = 'mt-4 text-sm text-center text-green-400';
+                    
+                    document.getElementById('camera-feed-east').style.display = 'block';
+                    document.getElementById('no-camera-east').style.display = 'none';
+                } else {
+                    uploadStatus. textContent = '❌ ' + data.message;
+                    uploadStatus.className = 'mt-4 text-sm text-center text-red-400';
+                }
+            } catch (error) {
+                uploadStatus.textContent = '❌ Upload failed';
+                uploadStatus.className = 'mt-4 text-sm text-center text-red-400';
+                console.error('Upload error:', error);
+            }
+        }
+
+        document.getElementById('start-system-btn').onclick = async function() {
+            try {
+                const res = await fetch('/api/start', { method: 'POST' });
+                const data = await res. json();
+                if (data.success) {
+                    updateSystemStatus(true);
+                    document.getElementById('camera-feed-north').style.display = 'block';
+                    document.getElementById('no-camera-north').style. display = 'none';
+                    vehicleSystem.start();
+                }
+            } catch (error) {
+                console.error('Start error:', error);
+                alert('Failed to start system. Check console for details.');
+            }
+        };
+
+        document.getElementById('stop-system-btn').onclick = async function() {
+            try {
+                await fetch('/api/stop', { method: 'POST' });
+                updateSystemStatus(false);
+                document.getElementById('camera-feed-north').style.display = 'none';
+                document.getElementById('no-camera-north').style.display = 'flex';
+                vehicleSystem.stop();
+            } catch (error) {
+                console.error('Stop error:', error);
+            }
+        };
+
+        document. getElementById('test-ambulance-btn').onclick = async function() {
+            try {
+                await fetch('/api/test_ambulance', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({lane: 'north'})
+                });
+            } catch (error) {
+                console.error('Ambulance test error:', error);
+            }
+        };
+
+        function updateSystemStatus(running) {
+            const startBtn = document.getElementById('start-system-btn');
+            const stopBtn = document.getElementById('stop-system-btn');
+            const testBtn = document.getElementById('test-ambulance-btn');
+            const status = document.getElementById('system-status');
+            
+            if (running) {
+                status.className = 'flex items-center space-x-2 px-4 py-2 rounded-full bg-green-600/20 text-green-400 border border-green-600/30';
+                status.innerHTML = '<div class="w-3 h-3 rounded-full bg-green-400 pulse"></div><span class="text-sm font-semibold">SYSTEM RUNNING</span>';
+                startBtn.disabled = true;
+                stopBtn.disabled = false;
+                testBtn.disabled = false;
+                startBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                stopBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                testBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            } else {
+                status.className = 'flex items-center space-x-2 px-4 py-2 rounded-full bg-red-600/20 text-red-400 border border-red-600/30';
+                status.innerHTML = '<div class="w-3 h-3 rounded-full bg-red-400"></div><span class="text-sm font-semibold">SYSTEM STOPPED</span>';
+                startBtn.disabled = false;
+                stopBtn.disabled = true;
+                testBtn.disabled = true;
+                startBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                stopBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                testBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            }
+        }
+
+        ['south', 'east', 'west']. forEach(lane => {
+            document.getElementById(lane + '-vehicles-slider').oninput = function() {
+                document.getElementById(lane + '-slider-value').textContent = this.value;
+                laneData[lane].vehicles = parseInt(this.value);
+                fetch('/api/update_lane', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ lane: lane, vehicles: parseInt(this.value) })
+                }). catch(err => console.error('Update lane error:', err));
+            };
+            
+            document.getElementById(lane + '-speed-slider').oninput = function() {
+                                document.getElementById(lane + '-speed-value').textContent = this.value;
+                laneData[lane]. speed = parseInt(this.value);
+            };
+        });
+
+        function updateTrafficLight(lane, state) {
+            ['red', 'yellow', 'green'].forEach(color => {
+                const el = document.getElementById(lane + '-' + color);
+                if (el) {
+                    el. className = 'signal-light ' + (state. toLowerCase() === color ? 'signal-' + color : 'signal-off');
+                }
+            });
+            
+            const arrowsActive = (state === 'GREEN');
+            ['left', 'straight', 'right'].forEach(dir => {
+                const arrow = document.getElementById(lane + '-arrow-' + dir);
+                if (arrow) {
+                    if (arrowsActive) {
+                        arrow.classList.add('active');
+                    } else {
+                        arrow.classList.remove('active');
+                    }
+                }
+            });
+        }
+
+        socket.on('connect', () => {
+            console. log('✅ Socket Connected');
+        });
+        
+        socket.on('disconnect', () => {
+            console. log('⚠️ Socket Disconnected');
+        });
+        
+        socket.on('initial_state', (data) => {
+            console.log('📡 Initial state received');
+            updateDashboard(data);
+        });
+        
+        socket.on('traffic_update', (data) => {
+            updateDashboard(data);
+        });
+
+        function updateDashboard(data) {
+            if (! data || !data.lanes) return;
+
+            if (data.current_phase) {
+                document.getElementById('current-phase').textContent = data. current_phase;
+            }
+
+            if (data.use_awt_algorithm !== undefined) {
+                useAWTAlgorithm = data. use_awt_algorithm;
+                const toggleSwitch = document.getElementById('algorithm-toggle');
+                const algorithmStatus = document.getElementById('algorithm-status');
+                const algoBadge = document.getElementById('algo-badge');
+                
+                if (useAWTAlgorithm) {
+                    toggleSwitch.classList.add('awt-active');
+                    algorithmStatus. textContent = 'Using: AWT Algorithm';
+                    algorithmStatus.className = 'text-sm font-semibold text-green-400';
+                    algoBadge.textContent = 'Using: AWT Algorithm';
+                    algoBadge.className = 'px-4 py-2 rounded-full font-bold text-sm bg-green-600 text-white';
+                } else {
+                    toggleSwitch.classList.remove('awt-active');
+                    algorithmStatus.textContent = 'Using: VAC Algorithm';
+                    algorithmStatus.className = 'text-sm font-semibold text-red-400';
+                    algoBadge.textContent = 'Using: VAC Algorithm';
+                    algoBadge. className = 'px-4 py-2 rounded-full font-bold text-sm bg-red-600 text-white';
+                }
+            }
+
+            const countdownDisplay = document.getElementById('upstream-countdown-display');
+            const countdownValue = document.getElementById('countdown-value');
+            if (data.upstream_countdown > 0) {
+                countdownDisplay.style.display = 'block';
+                countdownValue.textContent = data.upstream_countdown;
+            } else {
+                countdownDisplay.style.display = 'none';
+            }
+
+            const allEmpty = data.all_empty || false;
+            
+            Object.keys(data.lanes).forEach(lane => {
+                const info = data.lanes[lane];
+                laneData[lane] = info;
+                
+                const vEl = document.getElementById(lane + '-vehicles');
+                if (vEl) vEl.textContent = info.vehicles;
+
+                const tEl = document.getElementById(lane + '-timer');
+                if (tEl) tEl.textContent = info. timer + 's';
+
+                updateHeatmap(lane, info. avg_waiting_time);
+
+                const laneAvgEl = document.getElementById(lane + '-lane-avg');
+                if (laneAvgEl) laneAvgEl.textContent = 'Avg: ' + info. avg_waiting_time. toFixed(1) + 's';
+
+                const laneMaxEl = document.getElementById(lane + '-lane-max');
+                if (laneMaxEl) laneMaxEl.textContent = 'Max: ' + info.max_waiting_time.toFixed(1) + 's';
+
+                const laneCard = document.getElementById(lane + '-card');
+                if (laneCard) {
+                    if (info.urgency >= 0.7) {
+                        laneCard.classList.add('high-urgency');
+                    } else {
+                        laneCard.classList.remove('high-urgency');
+                    }
+                }
+
+                if (lane === 'east') {
+                    const upstreamEl = document.getElementById('east-upstream-count');
+                    if (upstreamEl) upstreamEl.textContent = info.upstream_vehicles || 0;
+                    
+                    const eastCard = document.getElementById('east-card');
+                    if (info.upstream_vehicles >= 15) {
+                        eastCard. classList.add('upstream-alert');
+                    } else {
+                        eastCard.classList. remove('upstream-alert');
+                    }
+                }
+
+                const card = document.getElementById(lane + '-card');
+                if (info.has_ambulance) {
+                    card. classList.add('ambulance-alert');
+                } else {
+                    card.classList.remove('ambulance-alert');
+                }
+
+                updateTrafficLight(lane, allEmpty ?  'RED' : info.signal);
+            });
+
+            if (data.signal_logic) {
+                const logicDecision = document.getElementById('logic-decision');
+                if (logicDecision && data.signal_logic.decision) {
+                    logicDecision.textContent = data.signal_logic.decision;
+                }
+                
+                const logicAction = document.getElementById('logic-action');
+                if (logicAction && data.signal_logic.action) {
+                    logicAction.textContent = data.signal_logic.action;
+                }
+                
+                const logicPriority = document.getElementById('logic-priority');
+                if (logicPriority && data.signal_logic.priority) {
+                    logicPriority.textContent = data.signal_logic. priority;
+                }
+                
+                const logicReason = document.getElementById('logic-reason');
+                if (logicReason && data.signal_logic.reason) {
+                    logicReason.textContent = data.signal_logic.reason;
+                }
+            }
+
+            if (data.statistics) {
+                const el1 = document.getElementById('vehicles-cleared');
+                if (el1) el1.textContent = data. statistics.vehicles_cleared || 0;
+                
+                const el2 = document.getElementById('ambulance-count');
+                if (el2) el2.textContent = data. statistics.ambulance_activations || 0;
+                
+                const el3 = document. getElementById('upstream-count');
+                if (el3) el3. textContent = data.statistics.upstream_surge_activations || 0;
+                
+                const el4 = document.getElementById('waiting-time-count');
+                if (el4) el4.textContent = data. statistics.waiting_time_priorities || 0;
+                
+                const el5 = document.getElementById('avg-wait-time');
+                if (el5) el5.textContent = (data.statistics.avg_wait_time || 0) + 's';
+                
+                const el6 = document.getElementById('max-wait-ever');
+                if (el6) el6.textContent = (data.statistics.max_waiting_time_ever || 0) + 's';
+                
+                const el7 = document.getElementById('system-efficiency');
+                if (el7) el7.textContent = Math.round(data.statistics.system_efficiency) + '%';
+                
+                const el8 = document.getElementById('cycles');
+                if (el8) el8.textContent = data.statistics.cycles_completed;
+
+                const vacAvgWait = document.getElementById('vac-avg-wait');
+                if (vacAvgWait) vacAvgWait.textContent = (data. statistics.vac_avg_wait_time || 0). toFixed(1) + 's';
+
+                const awtAvgWait = document.getElementById('awt-avg-wait');
+                if (awtAvgWait) awtAvgWait.textContent = (data.statistics.awt_avg_wait_time || 0).toFixed(1) + 's';
+
+                const vacVehicles = document.getElementById('vac-vehicles');
+                if (vacVehicles) vacVehicles.textContent = data.statistics.vac_vehicles_cleared || 0;
+
+                const awtVehicles = document. getElementById('awt-vehicles');
+                if (awtVehicles) awtVehicles.textContent = data.statistics.awt_vehicles_cleared || 0;
+
+                const totalVehicles = document.getElementById('total-vehicles-cleared');
+                if (totalVehicles) totalVehicles.textContent = data.statistics.vehicles_cleared || 0;
+
+                const waitImprovement = document.getElementById('wait-improvement');
+                if (waitImprovement && data.statistics.vac_avg_wait_time > 0 && data.statistics.awt_avg_wait_time > 0) {
+                    const improvement = ((data.statistics.vac_avg_wait_time - data.statistics.awt_avg_wait_time) / data.statistics.vac_avg_wait_time * 100);
+                    if (improvement > 0) {
+                        waitImprovement.textContent = improvement.toFixed(1) + '% Better with AWT';
+                        waitImprovement.className = 'improvement-badge improvement-positive';
+                    } else {
+                        waitImprovement.textContent = Math.abs(improvement).toFixed(1) + '% Worse';
+                        waitImprovement. className = 'improvement-badge improvement-negative';
+                    }
+                } else {
+                    waitImprovement.textContent = 'Collecting Data...';
+                    waitImprovement.className = 'improvement-badge improvement-positive';
+                }
+            }
+        }
+
+        updateSystemStatus(false);
+        console.log('🎉 VisionFlow v5.0 - FINAL VERSION');
+        console.log('✅ Cards fit perfectly within intersection (80px padding)');
+        console.log('✅ Max Wait Time comparison card removed');
+        console.log('✅ Color-changing heatmap bars (Green → Red)');
+        console.log('✅ Compact 2-column layout for performance metrics');
+    </script>
+</body>
+</html>
