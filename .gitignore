@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+pyvenv.cfg
+# root-level virtualenv leftovers
+bin/
+include/
+lib/
+share/
+
+# Model weights (ultralytics downloads yolov8n.pt on first run)
+*.pt
+*.onnx
+*.pth
+
+# Runtime output
+uploads/
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

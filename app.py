@@ -1,5 +1,6 @@
 # VisionFlow - Dual Algorithm Traffic Control System (VAC vs AWT)
-# Author: Akashy630
+# Backend and dashboard: Jayanth Kandala (github.com/jayanth0009)
+# YOLO vehicle detection: Akash Y (github.com/Akashy630)
 # Date: 2025-11-30
 # Version: 5.0 - VAC vs AWT Comparison + Fixed Vehicle Stacking + Fixed Positioning
 
@@ -238,7 +239,7 @@ class PriorityTrafficSystem:
         logger.info("🚦 VisionFlow Traffic Control System v5.0")
         logger.info("="*70)
         logger.info(f"📅 {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
-        logger.info(f"👤 User: Akashy630")
+        logger.info(f"👤 Backend and dashboard: Jayanth Kandala | YOLO detection: Akash Y")
         logger.info("="*70)
         
         self.lock = threading.Lock()
@@ -1290,7 +1291,7 @@ if __name__ == '__main__':
     print("🚦 VisionFlow v5.0 - Dual Algorithm System")
     print("="*70)
     print(f"📅 {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
-    print(f"👤 User: Akashy630")
+    print(f"👤 Backend and dashboard: Jayanth Kandala | YOLO detection: Akash Y")
     print("="*70)
     print("🔄 DUAL ALGORITHM SYSTEM:")
     print("   • VAC: Traditional vehicle count based")
